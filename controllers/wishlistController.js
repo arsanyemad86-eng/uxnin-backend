@@ -1,4 +1,5 @@
 import User from '../models/User.js';
+import logger from '../utils/logger.js';
 
 // @desc    Get logged-in user's wishlist (populated with product data)
 // @route   GET /api/wishlist
@@ -8,6 +9,7 @@ export const getWishlist = async (req, res) => {
     const user = await User.findById(req.user._id).populate('wishlist');
     res.json(user.wishlist);
   } catch (error) {
+    logger.error(`getWishlist failed: ${error.message}\n${error.stack}`);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 };
@@ -35,6 +37,7 @@ export const addToWishlist = async (req, res) => {
     const updatedUser = await User.findById(req.user._id).populate('wishlist');
     res.status(201).json(updatedUser.wishlist);
   } catch (error) {
+    logger.error(`addToWishlist failed for product ${req.params.productId}: ${error.message}\n${error.stack}`);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 };
@@ -56,6 +59,7 @@ export const removeFromWishlist = async (req, res) => {
     const updatedUser = await User.findById(req.user._id).populate('wishlist');
     res.status(200).json(updatedUser.wishlist);
   } catch (error) {
+    logger.error(`removeFromWishlist failed for product ${req.params.productId}: ${error.message}\n${error.stack}`);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 };

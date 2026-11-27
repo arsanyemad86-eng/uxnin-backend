@@ -1,5 +1,6 @@
 import Review from "../models/Review.js";
 import Product from "../models/Product.js";
+import logger from '../utils/logger.js';
 
 // فنكشن مساعدة: تعيد حساب متوسط الـ rating وعدد المراجعات على المنتج
 const recalculateProductRating = async (productId) => {
@@ -54,6 +55,7 @@ export const addReview = async (req, res) => {
     const populatedReview = await review.populate("user", "name");
     res.status(201).json(populatedReview);
   } catch (error) {
+    logger.error(`addReview failed for product ${req.params.id}: ${error.message}\n${error.stack}`);
     res.status(500).json({ message: "خطأ في السيرفر", error: error.message });
   }
 };
@@ -68,6 +70,7 @@ export const getProductReviews = async (req, res) => {
       .sort({ createdAt: -1 });
     res.json(reviews);
   } catch (error) {
+    logger.error(`getProductReviews failed for product ${req.params.id}: ${error.message}\n${error.stack}`);
     res.status(500).json({ message: "خطأ في السيرفر", error: error.message });
   }
 };
@@ -93,6 +96,7 @@ export const deleteReview = async (req, res) => {
 
     res.json({ message: "تم حذف المراجعة بنجاح" });
   } catch (error) {
+    logger.error(`deleteReview failed for review ${req.params.id}: ${error.message}\n${error.stack}`);
     res.status(500).json({ message: "خطأ في السيرفر", error: error.message });
   }
 };

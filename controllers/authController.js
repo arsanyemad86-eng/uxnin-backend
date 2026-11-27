@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import sendEmail from '../utils/sendEmail.js';
+import logger from '../utils/logger.js';
 
 export const registerUser = async (req, res) => {
   try {
@@ -32,6 +33,7 @@ export const registerUser = async (req, res) => {
       email: newUser.email,
     });
   } catch (error) {
+    logger.error(`registerUser failed: ${error.message}\n${error.stack}`);
     res.status(500).json({ message: 'حدث خطأ في السيرفر', error: error.message });
   }
 };
@@ -68,6 +70,7 @@ export const loginUser = async (req, res) => {
       token,
   });
   } catch (error) {
+    logger.error(`loginUser failed: ${error.message}\n${error.stack}`);
     res.status(500).json({ message: 'حدث خطأ في السيرفر', error: error.message });
   }
 };
@@ -116,13 +119,14 @@ export const forgotPassword = async (req, res) => {
       });
       res.status(200).json({ message: 'تم إرسال رابط إعادة التعيين إلى بريدك الإلكتروني' });
         } catch (emailError) {
-          console.error('Email Error:', emailError);
+          logger.error(`forgotPassword email failed for ${user.email}: ${emailError.message}\n${emailError.stack}`);
           user.resetPasswordToken = undefined;
           user.resetPasswordExpire = undefined;
           await user.save();
           res.status(500).json({ message: 'فشل إرسال الإيميل، حاول مرة أخرى' });
         }
   } catch (error) {
+    logger.error(`forgotPassword failed: ${error.message}\n${error.stack}`);
     res.status(500).json({ message: 'حدث خطأ في السيرفر', error: error.message });
   }
 };
@@ -158,6 +162,7 @@ export const resetPassword = async (req, res) => {
 
     res.status(200).json({ message: 'تم تغيير كلمة المرور بنجاح' });
   } catch (error) {
+    logger.error(`resetPassword failed: ${error.message}\n${error.stack}`);
     res.status(500).json({ message: 'حدث خطأ في السيرفر', error: error.message });
   }
 };

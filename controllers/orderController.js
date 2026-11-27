@@ -3,6 +3,7 @@ import User from "../models/User.js";
 import Product from "../models/Product.js";
 import Coupon from "../models/Coupon.js";
 import sendEmail from '../utils/sendEmail.js';
+import logger from '../utils/logger.js';
 import { calculateMaxRedeemablePoints, POINT_VALUE_EGP } from "./loyaltyController.js";
 
 // إرجاع الكميات لكل منتج في الأوردر للمخزون — بتتنادى عند الإلغاء أو الإرجاع
@@ -26,7 +27,7 @@ const processOrderReversal = async (order) => {
         $inc: { loyaltyPoints: order.pointsUsed - order.pointsEarned },
       });
     } catch (pointsErr) {
-      console.log("Failed to revoke loyalty points:", pointsErr.message);
+      logger.error(`Failed to revoke loyalty points for order ${order._id}: ${pointsErr.message}\n${pointsErr.stack}`);
     }
   }
 
@@ -179,7 +180,7 @@ export const createOrder = async (req, res) => {
         $inc: { loyaltyPoints: pointsEarned },
       });
     } catch (pointsErr) {
-      console.log("Failed to add loyalty points:", pointsErr.message);
+      logger.error(`Failed to add loyalty points for order ${createdOrder._id}: ${pointsErr.message}\n${pointsErr.stack}`);
     }
 
     try {
@@ -224,11 +225,12 @@ export const createOrder = async (req, res) => {
       });
 
     } catch (emailErr) {
-      console.log("Order confirmation email failed:", emailErr.message);
+      logger.warn(`Order confirmation email failed for order ${createdOrder._id}: ${emailErr.message}`);
     }
 
     res.status(201).json(createdOrder);
   } catch (err) {
+    logger.error(`createOrder failed: ${err.message}\n${err.stack}`);
     res.status(400).json({ message: err.message });
   }
 };
@@ -241,6 +243,7 @@ export const getMyOrders = async (req, res) => {
     const orders = await Order.find({ user: req.user._id }).sort({ createdAt: -1 });
     res.json(orders);
   } catch (err) {
+    logger.error(`getMyOrders failed: ${err.message}\n${err.stack}`);
     res.status(500).json({ message: err.message });
   }
 };
@@ -277,6 +280,7 @@ export const getWeeklyStats = async (req, res) => {
       orders: chronological.map((b) => b.orders),
     });
   } catch (err) {
+    logger.error(`getWeeklyStats failed: ${err.message}\n${err.stack}`);
     res.status(500).json({ message: err.message });
   }
 };
@@ -310,6 +314,7 @@ export const getAllOrders = async (req, res) => {
 
     res.json(orders);
   } catch (error) {
+    logger.error(`getAllOrders failed: ${error.message}\n${error.stack}`);
     res.status(500).json({ message: "خطأ في السيرفر", error: error.message });
   }
 };
@@ -340,6 +345,7 @@ export const updateOrderStatus = async (req, res) => {
 
     res.json(order);
   } catch (error) {
+    logger.error(`updateOrderStatus failed for order ${req.params.id}: ${error.message}\n${error.stack}`);
     res.status(500).json({ message: "Server error", error: error.message });
   }
 };
@@ -369,6 +375,7 @@ export const cancelOrder = async (req, res) => {
 
     res.json(order);
   } catch (error) {
+    logger.error(`cancelOrder failed for order ${req.params.id}: ${error.message}\n${error.stack}`);
     res.status(500).json({ message: "خطأ في السيرفر", error: error.message });
   }
 };
@@ -387,6 +394,7 @@ export const deleteOrder = async (req, res) => {
     await order.deleteOne();
     res.json({ message: "تم حذف الطلب بنجاح" });
   } catch (error) {
+    logger.error(`deleteOrder failed for order ${req.params.id}: ${error.message}\n${error.stack}`);
     res.status(500).json({ message: "خطأ في السيرفر", error: error.message });
   }
 };

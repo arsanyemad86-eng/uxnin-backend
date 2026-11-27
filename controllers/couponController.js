@@ -1,4 +1,5 @@
 import Coupon from "../models/Coupon.js";
+import logger from '../utils/logger.js';
 
 // @desc    Create a new coupon
 // @route   POST /api/coupons
@@ -28,6 +29,7 @@ export const createCoupon = async (req, res) => {
 
     res.status(201).json(coupon);
   } catch (error) {
+    logger.error(`createCoupon failed: ${error.message}\n${error.stack}`);
     res.status(500).json({ message: "خطأ في السيرفر", error: error.message });
   }
 };
@@ -40,6 +42,7 @@ export const getCoupons = async (req, res) => {
     const coupons = await Coupon.find({}).sort({ createdAt: -1 });
     res.json(coupons);
   } catch (error) {
+    logger.error(`getCoupons failed: ${error.message}\n${error.stack}`);
     res.status(500).json({ message: "خطأ في السيرفر", error: error.message });
   }
 };
@@ -65,6 +68,7 @@ export const updateCoupon = async (req, res) => {
     const updatedCoupon = await coupon.save();
     res.json(updatedCoupon);
   } catch (error) {
+    logger.error(`updateCoupon failed for coupon ${req.params.id}: ${error.message}\n${error.stack}`);
     res.status(500).json({ message: "خطأ في السيرفر", error: error.message });
   }
 };
@@ -82,6 +86,7 @@ export const deleteCoupon = async (req, res) => {
     await coupon.deleteOne();
     res.json({ message: "تم حذف الكوبون بنجاح" });
   } catch (error) {
+    logger.error(`deleteCoupon failed for coupon ${req.params.id}: ${error.message}\n${error.stack}`);
     res.status(500).json({ message: "خطأ في السيرفر", error: error.message });
   }
 };
@@ -127,6 +132,7 @@ export const validateCoupon = async (req, res) => {
       code: coupon.code,
     });
   } catch (error) {
+    logger.error(`validateCoupon failed: ${error.message}\n${error.stack}`);
     res.status(500).json({ message: "خطأ في السيرفر", error: error.message });
   }
 };
