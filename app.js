@@ -1,6 +1,14 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import morgan from 'morgan';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import logger from './utils/logger.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 import authRoutes from './routes/authRoutes.js';
 import productRoutes from './routes/productRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
@@ -12,20 +20,35 @@ import loyaltyRoutes from './routes/loyaltyRoutes.js';
 
 const app = express();
 
+// كل طلب HTTP بيتسجل في logs/access.log (append mode)
+const accessLogStream = fs.createWriteStream(path.join(__dirname, 'logs', 'access.log'), { flags: 'a' });
+app.use(morgan('combined', { stream: accessLogStream }));
+
+// في بيئة التطوير، اطبع كمان نسخة مختصرة وملونة في الـ console
+if (process.env.NODE_ENV !== 'production') {
+  app.use(morgan('dev'));
+}
+
 app.use(helmet());
 app.use(cors());
 app.use(express.json());
+app.use(generalLimiter);
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/wishlist', wishlistRoutes);
-app.use(generalLimiter);
 app.use('/api/coupons', couponRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/loyalty', loyaltyRoutes);
 
 app.get('/', (req, res) => {
   res.send('UXNIN Backend is running ✅');
+});
+
+// Global error handler — يمسك أي error يوصله من أي controller عن طريق next(error)
+app.use((err, req, res, next) => {
+  logger.error(`${err.message} — ${req.method} ${req.originalUrl}\n${err.stack}`);
+  res.status(err.statusCode || 500).json({ message: err.message || "خطأ في السيرفر" });
 });
 
 export default app;
