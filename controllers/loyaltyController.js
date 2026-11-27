@@ -1,4 +1,6 @@
 import User from "../models/User.js";
+import Order from "../models/Order.js";
+import logger from '../utils/logger.js';
 
 // نسبة الاسترداد: كل نقطة = 0.5 جنيه خصم
 export const POINT_VALUE_EGP = 0.5;
@@ -41,6 +43,7 @@ export const previewPointsRedemption = async (req, res) => {
       discountAmount,
     });
   } catch (error) {
+    logger.error(`previewPointsRedemption failed: ${error.message}\n${error.stack}`);
     res.status(500).json({ message: "خطأ في السيرفر", error: error.message });
   }
 };
@@ -54,6 +57,63 @@ export const getPointsBalance = async (req, res) => {
     const user = await User.findById(req.user._id).select("loyaltyPoints");
     res.json({ loyaltyPoints: user?.loyaltyPoints || 0 });
   } catch (error) {
+    logger.error(`getPointsBalance failed: ${error.message}\n${error.stack}`);
+    res.status(500).json({ message: "خطأ في السيرفر", error: error.message });
+  }
+};
+
+// @desc    سجل عمليات النقاط (كسب / استرداد / إلغاء) لليوزر الحالي
+// @route   GET /api/loyalty/history
+// @access  Private
+export const getPointsHistory = async (req, res) => {
+  try {
+    const orders = await Order.find({
+      user: req.user._id,
+      $or: [{ pointsEarned: { $gt: 0 } }, { pointsUsed: { $gt: 0 } }],
+    })
+      .select("pointsEarned pointsUsed pointsRevoked status createdAt updatedAt")
+      .sort("-createdAt");
+
+    const transactions = [];
+
+    orders.forEach((order) => {
+      // حالة عادية: النقاط لسه سارية (الأوردر مش ملغي/مرتجع)
+      if (!order.pointsRevoked) {
+        if (order.pointsEarned > 0) {
+          transactions.push({
+            type: "earned",
+            points: order.pointsEarned,
+            orderId: order._id,
+            date: order.createdAt,
+          });
+        }
+        if (order.pointsUsed > 0) {
+          transactions.push({
+            type: "redeemed",
+            points: -order.pointsUsed,
+            orderId: order._id,
+            date: order.createdAt,
+          });
+        }
+      } else {
+        // الأوردر اتلغى/اترجع: النقاط اتعكست (صافي: pointsUsed - pointsEarned)
+        const netAdjustment = order.pointsUsed - order.pointsEarned;
+        transactions.push({
+          type: "reversed",
+          points: netAdjustment,
+          orderId: order._id,
+          status: order.status,
+          date: order.updatedAt,
+        });
+      }
+    });
+
+    // ترتيب زمني تنازلي بعد الدمج (لأن الـ reversed بيستخدم updatedAt مش createdAt)
+    transactions.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    res.json({ transactions });
+  } catch (error) {
+    logger.error(`getPointsHistory failed: ${error.message}\n${error.stack}`);
     res.status(500).json({ message: "خطأ في السيرفر", error: error.message });
   }
 };
