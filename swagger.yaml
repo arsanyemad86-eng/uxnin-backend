@@ -1,0 +1,553 @@
+openapi: 3.0.0
+info:
+  title: UXNIN Store API
+  description: API خاص بمتجر UXNIN Store للمكملات الغذائية — Auth, Products, Orders, Coupons, Reviews, Wishlist, Loyalty Program
+  version: 1.0.0
+servers:
+  - url: http://localhost:5000/api
+    description: Local development server
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+paths:
+  /auth/register:
+    post:
+      summary: تسجيل يوزر جديد
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name:
+                  type: string
+                  example: "Ahmed Ali"
+                email:
+                  type: string
+                  example: "ahmed@example.com"
+                password:
+                  type: string
+                  example: "Test1234!"
+      responses:
+        '201':
+          description: تم التسجيل بنجاح
+        '400':
+          description: بيانات غير صالحة أو الإيميل مستخدم بالفعل
+
+  /auth/login:
+    post:
+      summary: تسجيل دخول واستلام JWT token
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: تسجيل الدخول ناجح، الرد بيحتوي على token
+        '401':
+          description: بيانات دخول غلط
+
+  /auth/profile:
+    get:
+      summary: بيانات اليوزر الحالي
+      tags: [Auth]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: بيانات البروفايل
+
+  /auth/forgot-password:
+    post:
+      summary: طلب رابط إعادة تعيين الباسورد بالإيميل
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+      responses:
+        '200':
+          description: تم إرسال رابط إعادة التعيين (لو الإيميل موجود)
+
+  /auth/reset-password/{token}:
+    put:
+      summary: إعادة تعيين الباسورد باستخدام التوكن من الإيميل
+      tags: [Auth]
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password:
+                  type: string
+      responses:
+        '200':
+          description: تم تغيير الباسورد بنجاح
+        '400':
+          description: التوكن غير صالح أو منتهي الصلاحية
+
+  /products:
+    get:
+      summary: قائمة كل المنتجات
+      tags: [Products]
+      responses:
+        '200':
+          description: قائمة المنتجات
+    post:
+      summary: إضافة منتج جديد (admin فقط)
+      tags: [Products - Admin]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, brand, description, price, category, countInStock]
+              properties:
+                name: { type: string }
+                brand: { type: string }
+                description: { type: string }
+                price: { type: number }
+                oldPrice: { type: number }
+                category: { type: string }
+                countInStock: { type: integer }
+                image: { type: string }
+      responses:
+        '201':
+          description: تم إنشاء المنتج
+
+  /products/{id}:
+    get:
+      summary: تفاصيل منتج واحد
+      tags: [Products]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: تفاصيل المنتج
+        '404':
+          description: المنتج غير موجود
+    put:
+      summary: تعديل منتج (admin فقط)
+      tags: [Products - Admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: تم التعديل
+        '404':
+          description: المنتج غير موجود
+    delete:
+      summary: حذف منتج (admin فقط)
+      tags: [Products - Admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: تم الحذف
+        '404':
+          description: المنتج غير موجود
+
+  /products/upload:
+    post:
+      summary: رفع صورة منتج على Cloudinary (admin فقط)
+      tags: [Products - Admin]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: رابط الصورة بعد الرفع
+
+  /products/{id}/reviews:
+    post:
+      summary: إضافة تقييم لمنتج
+      tags: [Products]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating, comment]
+              properties:
+                rating:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                comment:
+                  type: string
+      responses:
+        '201':
+          description: تم إضافة التقييم
+    get:
+      summary: تقييمات منتج معين
+      tags: [Products]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: قائمة التقييمات
+
+  /orders:
+    post:
+      summary: إنشاء أوردر جديد
+      tags: [Orders]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderItems, shippingInfo, paymentMethod]
+              properties:
+                orderItems:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      product:
+                        type: string
+                        example: "6a891a200b01ea5351b1d16d"
+                      qty:
+                        type: integer
+                        example: 2
+                shippingInfo:
+                  type: object
+                  properties:
+                    firstName: { type: string }
+                    lastName: { type: string }
+                    email: { type: string }
+                    phone: { type: string }
+                    address: { type: string }
+                    city: { type: string }
+                paymentMethod:
+                  type: string
+                  enum: [cod, card, vodafone]
+                promoCode:
+                  type: string
+                  example: "SAVE20"
+                pointsToRedeem:
+                  type: integer
+                  example: 30
+      responses:
+        '201':
+          description: تم إنشاء الأوردر بنجاح
+        '400':
+          description: خطأ في البيانات أو نقص في المخزون
+
+  /orders/myorders:
+    get:
+      summary: أوردرات العميل الحالي
+      tags: [Orders]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: قائمة أوردرات العميل
+
+  /orders/{id}/cancel:
+    put:
+      summary: إلغاء أوردر (العميل نفسه، بس وهو processing)
+      tags: [Orders]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: تم الإلغاء واسترجاع المخزون والنقاط
+        '400':
+          description: الأوردر مش في حالة processing
+        '403':
+          description: الأوردر مش بتاع اليوزر ده
+
+  /orders/{id}/status:
+    put:
+      summary: تغيير حالة أوردر (admin فقط)
+      tags: [Orders - Admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum: [processing, shipped, delivered, cancelled, returned]
+      responses:
+        '200':
+          description: تم تحديث الحالة
+
+  /loyalty/preview:
+    post:
+      summary: معاينة خصم النقاط قبل تأكيد الأوردر
+      tags: [Loyalty]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderValue]
+              properties:
+                pointsToRedeem:
+                  type: integer
+                orderValue:
+                  type: number
+      responses:
+        '200':
+          description: تفاصيل الحد الأقصى وقيمة الخصم
+
+  /loyalty/balance:
+    get:
+      summary: رصيد النقاط الحالي للعميل
+      tags: [Loyalty]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: رصيد النقاط
+
+  /reviews/{id}:
+    delete:
+      summary: حذف تقييم (صاحب التقييم بس)
+      tags: [Reviews]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: تم حذف التقييم
+        '403':
+          description: التقييم مش بتاع اليوزر ده
+        '404':
+          description: التقييم غير موجود
+
+  /coupons:
+    post:
+      summary: إنشاء كوبون جديد (admin فقط)
+      tags: [Coupons - Admin]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, discountPercent]
+              properties:
+                code:
+                  type: string
+                  example: "SAVE20"
+                discountPercent:
+                  type: number
+                  example: 20
+                minOrderAmount:
+                  type: number
+                usageLimit:
+                  type: integer
+                expiryDate:
+                  type: string
+                  format: date
+      responses:
+        '201':
+          description: تم إنشاء الكوبون
+    get:
+      summary: قائمة كل الكوبونات (admin فقط)
+      tags: [Coupons - Admin]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: قائمة الكوبونات
+
+  /coupons/{id}:
+    put:
+      summary: تعديل كوبون (admin فقط)
+      tags: [Coupons - Admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: تم التعديل
+    delete:
+      summary: حذف كوبون (admin فقط)
+      tags: [Coupons - Admin]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: تم الحذف
+
+  /coupons/validate:
+    post:
+      summary: التحقق من صلاحية كود خصم قبل تطبيقه
+      tags: [Coupons]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, orderAmount]
+              properties:
+                code:
+                  type: string
+                  example: "SAVE20"
+                orderAmount:
+                  type: number
+                  example: 850
+      responses:
+        '200':
+          description: الكوبون صالح، الرد بيحتوي على discountPercent
+        '400':
+          description: الكود غير صالح أو منتهي أو الحد الأدنى للطلب مش متحقق
+
+  /wishlist:
+    get:
+      summary: قائمة المفضلة بتاعة العميل الحالي
+      tags: [Wishlist]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: قائمة المنتجات في المفضلة
+
+  /wishlist/{productId}:
+    post:
+      summary: إضافة منتج للمفضلة
+      tags: [Wishlist]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: productId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: تم الإضافة، الرد بيحتوي على المفضلة كاملة
+    delete:
+      summary: حذف منتج من المفضلة
+      tags: [Wishlist]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: productId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: تم الحذف، الرد بيحتوي على المفضلة كاملة
