@@ -4,9 +4,6 @@ import {
   DeleteObjectCommand,
 } from "@aws-sdk/client-s3";
 import crypto from "crypto";
-import dotenv from "dotenv";
-
-dotenv.config();
 
 const REQUIRED_ENV = [
   "AWS_ACCESS_KEY_ID",
