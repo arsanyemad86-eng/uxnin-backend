@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
+import { createStream } from 'rotating-file-stream';
 import fs from 'fs';
 import swaggerUi from 'swagger-ui-express';
 import YAML from 'yamljs';
@@ -23,8 +24,13 @@ import loyaltyRoutes from './routes/loyaltyRoutes.js';
 
 const app = express();
 
-// كل طلب HTTP بيتسجل في logs/access.log (append mode)
-const accessLogStream = fs.createWriteStream(path.join(__dirname, 'logs', 'access.log'), { flags: 'a' });
+// كل طلب HTTP بيتسجل في logs/access.log، وبيتدوّر لما يوصل 5 MB (آخر 5 ملفات مضغوطة)
+const accessLogStream = createStream('access.log', {
+  path: path.join(__dirname, 'logs'),
+  size: '5M',
+  maxFiles: 5,
+  compress: 'gzip',
+});
 app.use(morgan('combined', { stream: accessLogStream }));
 
 // في بيئة التطوير، اطبع كمان نسخة مختصرة وملونة في الـ console

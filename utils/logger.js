@@ -7,6 +7,13 @@ const logFormat = printf(({ level, message, timestamp, stack }) => {
   return `[${timestamp}] [${level.toUpperCase()}]: ${stack || message}`;
 });
 
+// إعدادات التدوير: 5 MB للملف، وأقصى 5 ملفات، والأحدث دايماً بنفس الاسم
+const rotation = {
+  maxsize: 5 * 1024 * 1024,
+  maxFiles: 5,
+  tailable: true,
+};
+
 const logger = winston.createLogger({
   level: "info",
   format: combine(
@@ -16,9 +23,16 @@ const logger = winston.createLogger({
   ),
   transports: [
     // كل حاجة (info وما فوقها) في ملف عام
-    new winston.transports.File({ filename: "logs/combined.log" }),
+    new winston.transports.File({
+      filename: "logs/combined.log",
+      ...rotation,
+    }),
     // الأخطاء بس في ملف منفصل عشان تلاقيها بسرعة
-    new winston.transports.File({ filename: "logs/error.log", level: "error" }),
+    new winston.transports.File({
+      filename: "logs/error.log",
+      level: "error",
+      ...rotation,
+    }),
   ],
 });
 
