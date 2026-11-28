@@ -103,7 +103,7 @@ export const forgotPassword = async (req, res) => {
     user.resetPasswordExpire = Date.now() + 15 * 60 * 1000; // 15 دقيقة
     await user.save();
 
-    const resetUrl = `http://localhost:5173/#/reset-password/${resetToken}`;
+    const resetUrl = `${process.env.FRONTEND_URL || "http://localhost:5173"}/#/reset-password/${resetToken}`;
 
     const html = `
       <p>لإعادة تعيين كلمة المرور الخاصة بك، اضغط على الرابط التالي (صالح لمدة 15 دقيقة):</p>
